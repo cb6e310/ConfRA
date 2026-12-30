@@ -51,8 +51,7 @@
   "method": {
     "beta": 1.0,
     "tau_kd": 0.05,
-    "teachers_count": 4,
-    "teacher_seeds": [1001, 1002, 1003, 1004],
+    "peer_teacher_seed_offset": 50000,
     "capacity_weights": [0.5, 0.5]
   },
   "evaluation": {
