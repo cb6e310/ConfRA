@@ -1,6 +1,6 @@
-# Confusability-Aware Relational Alignment for EEG–Text Retrieval
+# ConfRA: Confusability-Aware Relational Alignment for EEG–Text Retrieval
 
-Anonymous reproduction repository for the relational confusability alignment model (**Ours (Full)**) and its paired-supervision-only counterpart (**Ours (Pairwise only)**).
+Anonymous reproduction repository for **ConfRA** (**Ours (Full)**, the full confusability-aware relational alignment model) and its paired-supervision-only counterpart (**Ours (Pairwise only)**).
 
 Only the main model, its paired-only ablation, the training/evaluation pipeline, and the budget comparison figure are included.
 
@@ -8,7 +8,7 @@ Only the main model, its paired-only ablation, the training/evaluation pipeline,
 
 EEG word tokens carry 8-band log-power features ($8 \times 105 = 840$ dimensions per word slot). A band–spatial filter-bank front-end projects EEG into a Transformer encoder, and a two-layer MLP projects both EEG and frozen DistilBERT sentence embeddings into a shared 256d space.
 
-- **Ours (Full)**: shared 256d embedding with a 64d relational prefix and a 256d pairing prefix. On the 64d prefix, off-diagonal confusability distillation matches the renormalized non-diagonal similarity distribution of a frozen teacher ensemble:
+- **ConfRA / Ours (Full)**: shared 256d embedding with a 64d relational prefix and a 256d pairing prefix. On the 64d prefix, off-diagonal confusability distillation matches the renormalized non-diagonal similarity distribution of a frozen teacher ensemble:
   $$\mathcal{L}_{64} = \mathcal{L}_{\text{InfoNCE}}^{64} + \beta\,\mathcal{L}_{\text{conf}}, \qquad \mathcal{L} = 0.5\mathcal{L}_{64} + 0.5\mathcal{L}_{\text{InfoNCE}}^{256}$$
   where $\mathcal{L}_{\text{conf}} = \frac{1}{2}[\mathrm{KL}(P_T^- \,\|\, S_T) + \mathrm{KL}(P_T^{\top -} \,\|\, S_T^\top)]$ masks out diagonal (positive-pair) entries and renormalizes. Four teachers trained on 100% training pairs provide $P_T$ during training and are discarded at inference.
 - **Ours (Pairwise only)**: same band–spatial front-end and encoder with a single 64d output head, trained with plain symmetric InfoNCE only (no relational distillation, no teacher).
@@ -16,7 +16,7 @@ EEG word tokens carry 8-band log-power features ($8 \times 105 = 840$ dimensions
 ## Repository layout
 
 ```text
-ccra/                     # Core package (model, losses, datasets, metrics, training engine)
+confra/                   # Core package (model, losses, datasets, metrics, training engine)
 configs/default.json      # Model, training, loss, and relative dataset/cache paths
 scripts/                  # Manifest, feature, teacher, student, summary, and plotting scripts
 results/reference_summary.json  # Reported reference metrics (20 seeds)

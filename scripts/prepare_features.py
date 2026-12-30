@@ -14,8 +14,8 @@ import torch
 import torch.nn.functional as F
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from ccra.data import read_manifest, resolve_eeg_file  # noqa: E402
-from ccra.engine import load_config  # noqa: E402
+from confra.data import read_manifest, resolve_eeg_file  # noqa: E402
+from confra.engine import load_config  # noqa: E402
 
 MAX_W = 56
 BANDS = ((4, 6), (6.5, 8), (8.5, 10), (10.5, 13), (13.5, 18), (18.5, 30), (30.5, 40), (40.5, 50))

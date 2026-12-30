@@ -66,7 +66,7 @@ def main() -> None:
     args = p.parse_args()
 
     if args.worker:
-        from ccra.engine import load_config, train_teacher
+        from confra.engine import load_config, train_teacher
         cfg = load_config(args.config)
         r = train_teacher(cfg, args.ds, args.t_idx, device="cuda:0")
         print("TEACHER_DONE", r["dataset"], r["tidx"], flush=True)

@@ -33,7 +33,7 @@ def main() -> None:
     p.add_argument("--seed", type=int)
     args = p.parse_args()
 
-    from ccra.engine import load_config, train_student
+    from confra.engine import load_config, train_student
     if args.seeds is None:
         cfg = load_config(args.config)
         args.seeds = [int(s) for s in cfg["evaluation"]["test_seeds"]]
