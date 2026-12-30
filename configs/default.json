@@ -1,0 +1,62 @@
+{
+  "paths": {
+    "manifests": {
+      "zuco1": "data/zuco1/zuco1_manifest.csv",
+      "zuco2": "data/zuco2/zuco2_manifest.csv"
+    },
+    "band_features": {
+      "zuco1": "cache/zuco1_band.npy",
+      "zuco2": "cache/zuco2_band.npy"
+    },
+    "word_masks": {
+      "zuco1": "cache/zuco1_meta.npz",
+      "zuco2": "cache/zuco2_meta.npz"
+    },
+    "pair_feature_caches": {
+      "zuco1": "cache/zuco1_text.pt",
+      "zuco2": "cache/zuco2_text.pt"
+    },
+    "distilbert_model_dir": "models/distilbert-base-uncased",
+    "out_root": "outputs"
+  },
+  "model": {
+    "channels": 128,
+    "max_samples": 1280,
+    "patch_size": 16,
+    "hidden_dim": 256,
+    "encoder_layers": 4,
+    "attention_heads": 8,
+    "dropout": 0.1,
+    "text_dim": 768,
+    "projection_hidden_dim": 512,
+    "embedding_dim": 256,
+    "backbone": "patch_transformer"
+  },
+  "bsfb_model": {
+    "struct_module": "band_conv_stem",
+    "struct_dim": 64,
+    "struct_kernel": 7,
+    "struct_fusion": "replace"
+  },
+  "training": {
+    "steps": 1600,
+    "batch_size": 72,
+    "lr": 0.0001,
+    "weight_decay": 0.01,
+    "warmup_steps": 100,
+    "temp_s": 0.07,
+    "temp_l": 0.07,
+    "grad_clip": 1.0
+  },
+  "method": {
+    "beta": 1.0,
+    "tau_kd": 0.05,
+    "teachers_count": 4,
+    "teacher_seeds": [1001, 1002, 1003, 1004],
+    "capacity_weights": [0.5, 0.5]
+  },
+  "evaluation": {
+    "test_seeds": [42, 43, 44, 45, 46, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114],
+    "train_fractions": [0.25, 0.5, 0.75, 1.0]
+  }
+}
