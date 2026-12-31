@@ -77,8 +77,12 @@ def draw_bars(ax, cell_list, is_left: bool) -> None:
 
 def draw_delta(ax, cell_list, show_x: bool) -> None:
     x = np.arange(len(BUDGETS), dtype=float)
-    m = np.array([c["delta_r1"]["mean_diff"] for c in cell_list])
-    ci = np.array([c["delta_r1"]["ci95_half"] for c in cell_list])
+    f_seeds = np.array([c["Ours (Full)"]["r1_seeds"] for c in cell_list], dtype=float)
+    p_seeds = np.array([c["Ours (Pairwise only)"]["r1_seeds"] for c in cell_list], dtype=float)
+    d_rel = (f_seeds - p_seeds) / p_seeds * 100.0
+    m = d_rel.mean(axis=1)
+    sd = d_rel.std(axis=1, ddof=1)
+    ci = 2.093 * sd / np.sqrt(d_rel.shape[1])
 
     ax.axhline(0.0, color="#999999", linewidth=0.85, linestyle=(0, (2.5, 2.2)), zorder=1)
     ax.fill_between(x, m - ci, m + ci, color=C_LINE, alpha=0.14, linewidth=0, zorder=2)
@@ -88,8 +92,8 @@ def draw_delta(ax, cell_list, show_x: bool) -> None:
                 capthick=0.85, capsize=2.4, alpha=0.85, zorder=4)
 
     ax.set_xlim(len(BUDGETS) - 1 + 0.56, -0.56)
-    ax.set_ylim(-2.0, 7.4)
-    ax.set_yticks([0, 3, 6])
+    ax.set_ylim(-5.0, 55.0)
+    ax.set_yticks([0, 15, 30, 45])
     ax.set_xticks(x)
     if show_x:
         ax.set_xticklabels(["25%", "50%", "75%", "100%"], fontsize=11.5)
@@ -108,9 +112,9 @@ def draw_delta(ax, cell_list, show_x: bool) -> None:
         ax.spines[spine].set_color("#000000")
 
     for i, v in enumerate(m):
-        ax.text(x[i], m[i] + ci[i] + 0.5, f"{v:.2f}",
-                ha="center", va="baseline", fontsize=11.2, fontweight="normal", color=C_TEXT, zorder=6)
-    ax.set_ylabel("Δ (pp)", fontsize=16.4, labelpad=3)
+        ax.text(x[i], m[i] + ci[i] + 1.4, f"{v:.1f}",
+                ha="center", va="baseline", fontsize=10.6, fontweight="normal", color=C_TEXT, zorder=6)
+    ax.set_ylabel("Gain (%)", fontsize=14.0, labelpad=3)
 
 
 def main() -> None:

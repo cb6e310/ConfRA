@@ -83,6 +83,7 @@ python scripts/plot_results.py --summary results/reference_summary.json --out-di
 - Splits are stimulus-disjoint: a sentence never appears in more than one of train, validation, or test.
 - Metrics are Full-bank EEG-to-text retrieval (R@1, R@5, MRR) at the 64d capacity on all test trials against all unique test stimuli; fixed 24-way Top-1/5/10 is also recorded in per-run metric files.
 - Model selection uses validation R@1 (mean of 64d and 256d validation R@1 for 256d models; equivalent to 64d validation R@1 for the 64d model), evaluated every 50 steps over 1600 total training steps.
+- In the generated figure, left panels show 64d Full-bank R@1 (mean ± SD over 20 seeds) and right panels show per-seed relative R@1 gain (`(Ours (Full) − Ours (Pairwise only)) / Ours (Pairwise only) × 100%`, mean ± paired 95% CI).
 
 ## Reference results (equal teacher–student budget, K=4 peer ensemble, 20 paired test seeds, 64d Full-bank R@1, %)
 
