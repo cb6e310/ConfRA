@@ -73,7 +73,7 @@ def val_scores(model, val_ds, pair_feats, text_index, device: str) -> tuple[floa
     return r1s[0], r1s[-1]
 
 
-def _train_loop(model, cfg: dict, ds_set: dict, payload: dict, seed: int, teacher, arm: str, device: str):
+def _train_loop(model, cfg: dict, ds_set: dict, payload: dict, seed: int, teachers: list, arm: str, device: str):
     tr = cfg["training"]
     steps, batch_size = int(tr["steps"]), int(tr["batch_size"])
     temp_s, temp_l = float(tr["temp_s"]), float(tr["temp_l"])
@@ -97,16 +97,20 @@ def _train_loop(model, cfg: dict, ds_set: dict, payload: dict, seed: int, teache
             pair_t = b["text"].to(device)
             opt.zero_grad(set_to_none=True)
             if arm == "full":
+                P_rows, P_cols = [], []
                 with torch.no_grad():
-                    teacher.eval()
-                    with torch.autocast("cuda", dtype=torch.bfloat16):
-                        e_t = teacher.encode_eeg(eeg, mask)
-                        t_t = teacher.encode_text(pair_t)
-                    e64t = F.normalize(e_t[:, :64].float(), dim=-1)
-                    t64t = F.normalize(t_t[:, :64].float(), dim=-1)
-                    ct = e64t @ t64t.T
-                    P_row = torch.softmax(ct / tau_kd, dim=-1)
-                    P_col = torch.softmax(ct.T / tau_kd, dim=-1)
+                    for tm in teachers:
+                        tm.eval()
+                        with torch.autocast("cuda", dtype=torch.bfloat16):
+                            e_t = tm.encode_eeg(eeg, mask)
+                            t_t = tm.encode_text(pair_t)
+                        e64t = F.normalize(e_t[:, :64].float(), dim=-1)
+                        t64t = F.normalize(t_t[:, :64].float(), dim=-1)
+                        ct = e64t @ t64t.T
+                        P_rows.append(torch.softmax(ct / tau_kd, dim=-1))
+                        P_cols.append(torch.softmax(ct.T / tau_kd, dim=-1))
+                P_row = torch.stack(P_rows, dim=0).mean(dim=0)
+                P_col = torch.stack(P_cols, dim=0).mean(dim=0)
             with torch.autocast("cuda", dtype=torch.bfloat16):
                 ev = model.encode_eeg(eeg, mask)
                 tv = model.encode_text(pair_t)
@@ -145,20 +149,20 @@ def _bsfb_mcfg(cfg: dict, payload: dict) -> dict:
     return mcfg
 
 
-def peer_teacher_path(cfg: dict, ds: str, fraction: float, seed: int) -> Path:
-    return Path(cfg["paths"]["out_root"]) / "teachers" / f"peer_f{fraction:g}_{ds}_s{seed}.pt"
+def peer_teacher_path(cfg: dict, ds: str, fraction: float, seed: int, k: int) -> Path:
+    return Path(cfg["paths"]["out_root"]) / "teachers" / f"peer_k{k}_f{fraction:g}_{ds}_s{seed}.pt"
 
 
-def train_peer_teacher(cfg: dict, ds: str, fraction: float, seed: int, device: str = "cuda:0") -> dict:
+def train_peer_teacher(cfg: dict, ds: str, fraction: float, seed: int, k: int, device: str = "cuda:0") -> dict:
     out_root = Path(cfg["paths"]["out_root"])
-    tpath = peer_teacher_path(cfg, ds, fraction, seed)
-    mpath = out_root / "metrics" / f"teacher_peer_f{fraction:g}_{ds}_s{seed}.json"
+    tpath = peer_teacher_path(cfg, ds, fraction, seed, k)
+    mpath = out_root / "metrics" / f"teacher_peer_k{k}_f{fraction:g}_{ds}_s{seed}.json"
     if mpath.is_file() and tpath.is_file():
         return json.loads(mpath.read_text(encoding="utf-8"))
     tpath.parent.mkdir(parents=True, exist_ok=True)
     mpath.parent.mkdir(parents=True, exist_ok=True)
 
-    opt_seed = int(seed) + int(cfg["method"]["peer_teacher_seed_offset"])
+    opt_seed = int(seed) + int(cfg["method"]["peer_teacher_seed_offset"]) + int(cfg["method"]["teacher_seed_stride"]) * int(k)
     torch.manual_seed(opt_seed)
     np.random.seed(opt_seed)
     torch.cuda.manual_seed_all(opt_seed)
@@ -170,7 +174,7 @@ def train_peer_teacher(cfg: dict, ds: str, fraction: float, seed: int, device: s
     ds_set = _build_ds(cfg, ds, cfg["paths"]["manifests"][ds], payload, selected)
     mcfg = _bsfb_mcfg(cfg, payload)
     model = build_model(mcfg, device)
-    best_r64, best_r256, best_state = _train_loop(model, cfg, ds_set, payload, opt_seed, None, "teacher", device)
+    best_r64, best_r256, best_state = _train_loop(model, cfg, ds_set, payload, opt_seed, [], "teacher", device)
 
     torch.save({"state": best_state, "mcfg": mcfg, "seed": opt_seed}, tpath)
     result = {"role": "peer_teacher", "dataset": ds, "fraction": fraction, "pairing_seed": seed,
@@ -189,8 +193,10 @@ def train_student(cfg: dict, ds: str, seed: int, train_fraction: float, arm: str
         return json.loads(mpath.read_text(encoding="utf-8"))
     mpath.parent.mkdir(parents=True, exist_ok=True)
 
+    n_teachers = int(cfg["method"]["teachers_count"])
     if arm == "full":
-        train_peer_teacher(cfg, ds, train_fraction, seed, device)
+        for k in range(n_teachers):
+            train_peer_teacher(cfg, ds, train_fraction, seed, k, device)
 
     torch.manual_seed(seed)
     np.random.seed(seed)
@@ -207,15 +213,17 @@ def train_student(cfg: dict, ds: str, seed: int, train_fraction: float, arm: str
         mcfg["embedding_dim"] = 64
     model = build_model(mcfg, device)
 
-    teacher = None
+    teachers = []
     if arm == "full":
-        ck = torch.load(peer_teacher_path(cfg, ds, train_fraction, seed), map_location="cpu", weights_only=False)
-        teacher = build_model(ck["mcfg"], device)
-        teacher.load_state_dict(ck["state"])
-        teacher.eval().requires_grad_(False)
+        for k in range(n_teachers):
+            ck = torch.load(peer_teacher_path(cfg, ds, train_fraction, seed, k), map_location="cpu", weights_only=False)
+            tm = build_model(ck["mcfg"], device)
+            tm.load_state_dict(ck["state"])
+            tm.eval().requires_grad_(False)
+            teachers.append(tm)
 
     started = time.monotonic()
-    best_r64, best_r256, best_state = _train_loop(model, cfg, ds_set, payload, seed, teacher, arm, device)
+    best_r64, best_r256, best_state = _train_loop(model, cfg, ds_set, payload, seed, teachers, arm, device)
     model.load_state_dict(best_state)
     tm = eval_test_metrics(model, ds_set["test"], device)
 
@@ -227,6 +235,7 @@ def train_student(cfg: dict, ds: str, seed: int, train_fraction: float, arm: str
     result = {
         "arm": arm, "label": ARM_LABELS[arm], "dataset": ds, "seed": seed,
         "train_fraction": train_fraction, "teacher_fraction": train_fraction if arm == "full" else None,
+        "teacher_count": n_teachers if arm == "full" else 0,
         "mcfg": mcfg, "best_val_r1_64": best_r64, "best_val_r1_256": best_r256,
         "train_seconds": time.monotonic() - started, "capacities": tm["capacities"],
     }

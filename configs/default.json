@@ -46,16 +46,47 @@
     "warmup_steps": 100,
     "temp_s": 0.07,
     "temp_l": 0.07,
-    "grad_clip": 1.0
+    "grad_clip": 1
   },
   "method": {
-    "beta": 1.0,
+    "beta": 1,
     "tau_kd": 0.05,
     "peer_teacher_seed_offset": 50000,
-    "capacity_weights": [0.5, 0.5]
+    "capacity_weights": [
+      0.5,
+      0.5
+    ],
+    "teachers_count": 4,
+    "teacher_seed_stride": 10000
   },
   "evaluation": {
-    "test_seeds": [42, 43, 44, 45, 46, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114],
-    "train_fractions": [0.25, 0.5, 0.75, 1.0]
+    "test_seeds": [
+      42,
+      43,
+      44,
+      45,
+      46,
+      100,
+      101,
+      102,
+      103,
+      104,
+      105,
+      106,
+      107,
+      108,
+      109,
+      110,
+      111,
+      112,
+      113,
+      114
+    ],
+    "train_fractions": [
+      0.25,
+      0.5,
+      0.75,
+      1
+    ]
   }
 }
